@@ -1,0 +1,18 @@
+[package]
+name = "picchio-step0"
+description = "Step 0 of Picchio's plan: how Chrome behaves in a container on each cloud"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+rondine.workspace = true
+rondine-jobs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+rondine-fetch = { workspace = true, features = ["jobs"] }
+rondine-local.workspace = true
+tokio.workspace = true

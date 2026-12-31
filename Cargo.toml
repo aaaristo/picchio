@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["crates/picchio", "experiments/step0/app", "experiments/step0/deploy"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.94.1"
+
+[workspace.dependencies]
+rondine = "0.0.14"
+rondine-jobs = "0.0.14"
+rondine-deploy = "0.0.14"
+rondine-fetch = "0.0.14"
+rondine-local = "0.0.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }

@@ -1,0 +1,10 @@
+[package]
+name = "picchio-step0-deploy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+picchio-step0 = { path = "../app" }
+rondine-deploy.workspace = true

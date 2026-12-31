@@ -1,0 +1,10 @@
+[package]
+name = "picchio"
+description = "A web browser as a private service in your own cloud account"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+rondine.workspace = true
