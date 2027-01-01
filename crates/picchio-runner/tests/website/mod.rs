@@ -76,6 +76,9 @@ async fn answer(host: &str, method: &str, path: &str, body: &str, cookie: &str, 
             _ => (200, text, b"User-agent: *\nDisallow: /forbidden\n\nUser-agent: Picchio\nDisallow: /forbidden\nDisallow: /not-for-picchio\n".to_vec()),
         };
     }
+    if path == "/favicon.ico" && host == "icon.test" {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
     match path {
         "/" => ok("<title>Shop</title><h1>Welcome</h1><p>Nice things.</p>"),
         "/login" if method == "POST" => match body == "email=me%40shop.test&password=s3cret%26word" {

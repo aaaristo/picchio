@@ -32,7 +32,7 @@ impl Folder {
 
 fn runner(site: &Website) -> Runner {
     let mut rules = Rules::default();
-    for h in ["shop.test", "other.test", "broken.test", "none.test", "a.test", "b.test"] {
+    for h in ["shop.test", "other.test", "broken.test", "none.test", "a.test", "b.test", "icon.test"] {
         rules = rules.with_test_website(h, site.address);
     }
     Runner::new().unwrap().rules(rules).secret("SHOP", Secret::new(PASSWORD, "shop.test"))
@@ -185,6 +185,17 @@ async fn pictures_hide_secrets() {
     assert!(black(fine(&r, "frame"), 0));
     assert!(black(get(&r, "error"), 0));
     assert_eq!(failure(&r, "wrong"), (Some(0), FailureKind::NotAllowed));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn does_not_wait_for_icons() {
+    let open = |n: &str| (0..5).fold(page(n, "http://icon.test/"), |p, i| p.open(format!("http://icon.test/?{i}"))).text();
+    let begun = std::time::Instant::now();
+    let (r, _, _) = run("icons", Plan::new([open("a"), open("b")])).await;
+    fine(&r, "a");
+    fine(&r, "b");
+    // with the wait it would be more than 15 seconds
+    assert!(begun.elapsed().as_secs() < 12, "{:?}", begun.elapsed());
 }
 
 #[tokio::test(flavor = "multi_thread")]

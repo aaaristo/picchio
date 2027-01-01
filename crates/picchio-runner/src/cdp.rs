@@ -36,6 +36,8 @@ impl Fail {
 
 #[derive(Debug)]
 pub struct Event {
+    /// `None` for what concerns the whole browser, which every page hears.
+    pub session: Option<String>,
     pub method: String,
     pub params: Value,
 }
@@ -192,7 +194,7 @@ impl Inner {
             }
         } else if let Some(method) = m["method"].as_str() {
             let session = m["sessionId"].as_str().map(str::to_owned);
-            let e = Arc::new(Event { method: method.to_owned(), params: m["params"].take() });
+            let e = Arc::new(Event { session: session.clone(), method: method.to_owned(), params: m["params"].take() });
             lock(&self.listeners).retain(|l| match session.as_ref().map_or(l.browser, |s| *s == l.session) {
                 true => l.to.send(e.clone()).is_ok(),
                 false => !l.to.is_closed(),

@@ -386,7 +386,8 @@ local runtime. `cargo test --workspace` uses the installed Chrome,
 
 **Step 3, Cloudflare (2027-01-01):** the deployed service collected the 1,000 products of `experiments/shop` in five runs at once, in
 68 seconds (`experiments/shop/collect.py`). The runs were running after 19 seconds and done after 63 to 67, with Chrome's own sandbox on.
-Metadata, private and local addresses were refused. Files of a deleted run were gone at once. Why ten list pages take about 45 seconds there is open.
+Metadata, private and local addresses were refused. Files of a deleted run were gone at once. Ten list pages took about
+45 seconds, because each page waited 3 seconds for the icon of another tab. That is fixed since, but not measured there again.
 Not checked: costs, and whether the logs have anything private, because the sign-in may not read them. AWS, Azure and Google Cloud haven't run the service yet.
 
 **Frames:** steps look at the page first, and at its visible frames if the page has nothing that fits. `text`, `links` and `read` only return

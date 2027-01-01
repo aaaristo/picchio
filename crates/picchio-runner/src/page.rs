@@ -686,7 +686,8 @@ async fn watch(cdp: Cdp, main_session: String, main: String, context: String, us
                     cdp.tell(None, "Target.closeTarget", json!({ "targetId": t["targetId"] }));
                 }
             }
-            "Target.attachedToTarget" => {
+            // Chrome also tells every page about the tabs of the others, but not in its session
+            "Target.attachedToTarget" if e.session.is_some() && p["targetInfo"]["type"] == "iframe" => {
                 let child = text(&p["sessionId"]);
                 listen(&child);
                 lock(&state).others.insert(text(&p["targetInfo"]["targetId"]), (child.clone(), session));
@@ -720,16 +721,20 @@ impl State {
             "Page.frameAttached" => drop(self.frames.insert(text(&p["frameId"]))),
             "Page.frameNavigated" if p["frame"]["id"] == main => self.requests.retain(|(s, _)| s != session),
             "Network.requestWillBeSent" => {
-                self.requests.insert((session.to_owned(), text(&p["requestId"])));
-                self.changed = Some(Instant::now());
+                // such as the icon of the page, or what it loads for later: nothing that changes what it shows
+                if !matches!(p["type"].as_str(), Some("Other" | "Ping" | "Prefetch" | "Media" | "EventSource" | "Manifest")) {
+                    self.requests.insert((session.to_owned(), text(&p["requestId"])));
+                    self.changed = Some(Instant::now());
+                }
                 if is_main && p["type"] == "Document" {
                     (self.address, self.status) = (text(&p["request"]["url"]), None);
                 }
             }
             "Network.responseReceived" if is_main && p["type"] == "Document" => self.status = p["response"]["status"].as_i64(),
             "Network.loadingFinished" | "Network.loadingFailed" => {
-                self.requests.remove(&(session.to_owned(), text(&p["requestId"])));
-                self.changed = Some(Instant::now());
+                if self.requests.remove(&(session.to_owned(), text(&p["requestId"]))) {
+                    self.changed = Some(Instant::now());
+                }
             }
             "Inspector.targetCrashed" if is_page => self.crashed = true,
             "Browser.downloadWillBegin" if self.frames.contains(p["frameId"].as_str().unwrap_or_default()) => {
