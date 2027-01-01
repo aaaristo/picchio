@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/picchio", "crates/picchio-runner", "crates/picchio-job", "crates/picchio-service", "crates/picchio-deploy", "experiments/step0/app", "experiments/step0/deploy"]
+members = ["crates/picchio", "crates/picchio-runner", "crates/picchio-job", "crates/picchio-service", "crates/picchio-deploy", "experiments/shop/app", "experiments/shop/deploy", "experiments/step0/app", "experiments/step0/deploy"]
 
 [workspace.package]
 version = "0.0.0"

@@ -1,0 +1,15 @@
+[package]
+name = "picchio-shop"
+description = "A shop with a login and 1,000 products, for testing Picchio in the clouds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+rondine.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+rondine-local.workspace = true
+tokio.workspace = true

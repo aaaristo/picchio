@@ -381,8 +381,13 @@ five runs, although the job has two; why is open.
 | `picchio-deploy` | Where the service runs; only this computer so far |
 
 The goal of step 2 is a test: a schedule starts a workflow that signs in and collects 1,000 products in five runs, on the
-local runtime. **It hasn't run in a cloud yet.** `cargo test --workspace` uses the installed Chrome,
+local runtime. `cargo test --workspace` uses the installed Chrome,
 `crates/picchio-runner/test-linux.sh` the image.
+
+**Step 3, Cloudflare (2027-01-01):** the deployed service collected the 1,000 products of `experiments/shop` in five runs at once, in
+68 seconds (`experiments/shop/collect.py`). The runs were running after 19 seconds and done after 63 to 67, with Chrome's own sandbox on.
+Metadata, private and local addresses were refused. Files of a deleted run were gone at once. Why ten list pages take about 45 seconds there is open.
+Not checked: costs, and whether the logs have anything private, because the sign-in may not read them. AWS, Azure and Google Cloud haven't run the service yet.
 
 **Frames:** steps look at the page first, and at its visible frames if the page has nothing that fits. `text`, `links` and `read` only return
 the page itself.

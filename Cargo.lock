@@ -917,6 +917,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "picchio-shop"
+version = "0.0.0"
+dependencies = [
+ "rondine",
+ "rondine-local",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "picchio-shop-deploy"
+version = "0.0.0"
+dependencies = [
+ "picchio-shop",
+ "rondine-deploy",
+]
+
+[[package]]
 name = "picchio-step0"
 version = "0.0.0"
 dependencies = [

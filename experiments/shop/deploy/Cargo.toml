@@ -1,0 +1,11 @@
+[package]
+name = "picchio-shop-deploy"
+description = "Where the test shop runs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+picchio-shop = { path = "../app" }
+rondine-deploy.workspace = true
