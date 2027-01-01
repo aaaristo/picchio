@@ -1,4 +1,7 @@
-//! Picchio as a private service for several apps. All requests need `Authorization: Bearer <TOKEN>`.
+//! Picchio as a private service for other Rondine apps, which call it with `ctx.app("picchio")`.
+//!
+//! It doesn't check who is calling, and whoever calls can open any page and use every stored login. Always deploy it with
+//! `Env::new().private()`, so that the cloud only lets in the apps that declare `.calls("picchio")`.
 //!
 //! | | |
 //! |---|---|
@@ -70,17 +73,6 @@ fn hash(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Whoever may use the service can open any page and use every stored login.
-async fn allow(ctx: &Ctx, headers: &HeaderMap) -> ApiResult<()> {
-    let token = ctx.secret("TOKEN").await?;
-    let given = headers.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
-    // the time to compare hashes says nothing about the token
-    match given {
-        Some(g) if !token.is_empty() && hash(g.as_bytes()) == hash(token.as_bytes()) => Ok(()),
-        _ => Err(ApiError::unauthorized("invalid token")),
-    }
-}
-
 fn valid_id(id: &str) -> ApiResult<()> {
     match (1..=200).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b)) {
         true => Ok(()),
@@ -98,8 +90,7 @@ fn names(list: &str) -> Vec<String> {
 }
 
 #[endpoint(PUT "/runs/{id}")]
-pub async fn start(ctx: Ctx, headers: HeaderMap, Path(id): Path<String>, Json(new): Json<NewRun>) -> ApiResult<StatusCode> {
-    allow(&ctx, &headers).await?;
+pub async fn start(ctx: Ctx, Path(id): Path<String>, Json(new): Json<NewRun>) -> ApiResult<StatusCode> {
     valid_id(&id)?;
     if !valid_name(&new.owner) {
         return Err(ApiError::bad_request("the owner has 1 to 50 characters of a-z 0-9 - _"));
@@ -140,13 +131,13 @@ pub async fn start(ctx: Ctx, headers: HeaderMap, Path(id): Path<String>, Json(ne
 }
 
 #[endpoint(GET "/runs/{id}")]
-pub async fn show(ctx: Ctx, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Json<View>> {
-    allow(&ctx, &headers).await?;
+pub async fn show(ctx: Ctx, Path(id): Path<String>) -> ApiResult<Json<View>> {
     let run = ctx.table::<Run>().get(&Run::key(&id)).await?.or_not_found()?;
     let info = ctx.job(browse).get(&id).await?.or_not_found()?;
     let files = ctx.bucket::<Files>();
     let (mut links, mut report) = (BTreeMap::new(), None);
-    if run.kept {
+    // files appear in any order, so only once all are there
+    if run.kept && info.state.is_ended() {
         for (name, file) in &info.files {
             links.insert(name.clone(), files.presign_get(&file.key, 1.hours()).await?);
         }
@@ -168,8 +159,7 @@ async fn clean(ctx: &Ctx, id: &str) -> Result<()> {
 }
 
 #[endpoint(DELETE "/runs/{id}")]
-pub async fn remove(ctx: Ctx, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<StatusCode> {
-    allow(&ctx, &headers).await?;
+pub async fn remove(ctx: Ctx, Path(id): Path<String>) -> ApiResult<StatusCode> {
     ctx.table::<Run>().get(&Run::key(&id)).await?.or_not_found()?;
     if ctx.job(browse).get(&id).await?.is_some_and(|i| !i.state.is_ended()) {
         // its files go once it has stopped
@@ -196,8 +186,7 @@ pub async fn clean_old(ctx: Ctx, tick: Tick) -> Result<()> {
 }
 
 #[endpoint(PUT "/owners/{owner}/logins/{name}")]
-pub async fn save_login(ctx: Ctx, headers: HeaderMap, Path((owner, name)): Path<(String, String)>, Json(login): Json<Login>) -> ApiResult<NoContent> {
-    allow(&ctx, &headers).await?;
+pub async fn save_login(ctx: Ctx, Path((owner, name)): Path<(String, String)>, Json(login): Json<Login>) -> ApiResult<NoContent> {
     if !valid_name(&owner) || !valid_name(&name) || login.values.is_empty() || !login.values.keys().all(|v| valid_name(v)) {
         return Err(ApiError::bad_request("names have 1 to 50 characters of a-z 0-9 - _, and a login needs a value"));
     }
@@ -213,15 +202,13 @@ pub async fn save_login(ctx: Ctx, headers: HeaderMap, Path((owner, name)): Path<
 }
 
 #[endpoint(DELETE "/owners/{owner}/logins/{name}")]
-pub async fn delete_login(ctx: Ctx, headers: HeaderMap, Path((owner, name)): Path<(String, String)>) -> ApiResult<NoContent> {
-    allow(&ctx, &headers).await?;
+pub async fn delete_login(ctx: Ctx, Path((owner, name)): Path<(String, String)>) -> ApiResult<NoContent> {
     ctx.table::<StoredLogin>().delete(&StoredLogin::key(&owner, &name)).await?;
     Ok(NoContent)
 }
 
 pub fn app() -> App {
     App::new("picchio")
-        .secret("TOKEN")
         // separated by commas; without any, every public website is allowed
         .var_or("WEBSITES", "")
         // an address where a website can complain

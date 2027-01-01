@@ -65,6 +65,32 @@ pub async fn category(ctx: Ctx, headers: HeaderMap, Path(name): Path<String>, Qu
     Ok(html(StatusCode::OK, format!("<title>{name}</title><ul>{items}</ul>{next}")))
 }
 
+// Picchio is private, so the test on a developer's computer can't call it. The shop can, and passes its requests on.
+
+async fn pass_on(ctx: &Ctx, headers: &HeaderMap, call: rondine::calls::Call) -> ApiResult<RawResponse> {
+    let password = ctx.secret("PASSWORD").await?;
+    if password.is_empty() || headers.get("x-shop-password").and_then(|h| h.to_str().ok()) != Some(password.as_str()) {
+        return Err(ApiError::unauthorized("only for the test"));
+    }
+    let r = call.await?;
+    Ok(RawResponse::new(r.status).with_header("content-type", "application/json").with_body(r.body))
+}
+
+#[endpoint(PUT "/picchio/runs/{id}")]
+pub async fn start_run(ctx: Ctx, headers: HeaderMap, Path(id): Path<String>, Json(run): Json<serde_json::Value>) -> ApiResult<RawResponse> {
+    pass_on(&ctx, &headers, ctx.app("picchio").put(format!("/runs/{id}")).json(&run)).await
+}
+
+#[endpoint(GET "/picchio/runs/{id}")]
+pub async fn show_run(ctx: Ctx, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<RawResponse> {
+    pass_on(&ctx, &headers, ctx.app("picchio").get(format!("/runs/{id}"))).await
+}
+
+#[endpoint(PUT "/picchio/login")]
+pub async fn save_login(ctx: Ctx, headers: HeaderMap, Json(values): Json<serde_json::Value>) -> ApiResult<RawResponse> {
+    pass_on(&ctx, &headers, ctx.app("picchio").put("/owners/test/logins/shop").json(&values)).await
+}
+
 pub fn app() -> App {
-    App::new("picchio-shop").secret("PASSWORD").endpoints(endpoints![robots, show_login, login, home, category])
+    App::new("picchio-shop").secret("PASSWORD").calls("picchio").endpoints(endpoints![robots, show_login, login, home, category, start_run, show_run, save_login])
 }

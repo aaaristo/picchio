@@ -52,6 +52,19 @@ impl Login {
 pub struct Done {
     pub sandbox: bool,
     pub pages: Vec<PageDone>,
+    pub times: Times,
+}
+/// Where the time in the container went, in milliseconds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct Times {
+    /// When the container began to work, since 1970.
+    pub began: i64,
+    /// For the app: logins, and the note that a run begins to act.
+    pub waiting: i64,
+    /// Chrome and all pages.
+    pub pages: i64,
+    /// Until all files are saved.
+    pub saving: i64,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PageDone {
@@ -94,8 +107,13 @@ pub async fn browse(job: Job, work: Work) -> Result<Done> {
 mod inside {
     use super::*;
     use picchio_runner::{proxy::Rules, Runner, Secret};
+    use futures::{StreamExt, TryStreamExt};
     use std::io::Read;
     use std::path::{Path, PathBuf};
+
+    /// At once, each with up to one part in memory.
+    const UPLOADS: usize = 32;
+    const PART: u64 = 5 << 20;
 
     /// For the results, until they are uploaded.
     struct Folder(PathBuf);
@@ -110,42 +128,58 @@ mod inside {
     }
 
     pub async fn browse(job: Job, work: Work) -> Result<Done> {
+        let began = job.now();
         let mut runner = Runner::new().map_err(Error::internal)?.rules(Rules::only(work.websites.clone()));
         if let Some(c) = &work.contact {
             runner = runner.contact(c);
         }
-        for (name, values) in work.plan.logins().map_err(Error::invalid)? {
-            let login: Login = serde_json::from_str(&job.secret(&name).await?).map_err(|_| Error::invalid(format!("the login `{name}` can't be read")))?;
-            for v in values {
-                let value = login.values.get(&v).ok_or_else(|| Error::invalid(format!("the login `{name}` has no `{v}`")))?;
-                runner = runner.secret(format!("{name}.{v}"), Secret::new(value, &login.website));
-            }
+        if work.plan.acts() && job.checkpoint::<bool>()?.is_some() {
+            return Err(Error::conflict("the run was interrupted, and nobody knows what it has done on the websites"));
         }
-        if work.plan.acts() {
-            if job.checkpoint::<bool>()?.is_some() {
-                return Err(Error::conflict("the run was interrupted, and nobody knows what it has done on the websites"));
+        // both ask the app, which can take 10 seconds, so at the same time
+        let (logins, ready) = tokio::join!(logins(&job, &work.plan), async {
+            match work.plan.acts() {
+                // Two containers can exist for a moment. Only one of them can save this, and the other one stops here.
+                true => job.save_checkpoint(&true).await,
+                false => Ok(()),
             }
-            // Two containers can exist for a moment. Only one of them can save this, and the other one stops here.
-            job.save_checkpoint(&true).await?;
+        });
+        ready?;
+        for (name, secret) in logins? {
+            runner = runner.secret(name, secret);
         }
+        let waited = job.now();
         let folder = Folder(std::env::temp_dir().join(format!("picchio-results-{}-{}-{}", std::process::id(), job.id(), job.attempt())));
         std::fs::create_dir(&folder.0).map_err(io)?;
         let report = runner.run(&work.plan, &folder.0).await.map_err(Error::unavailable)?;
 
-        for f in report.pages.iter().flat_map(|p| &p.files) {
-            upload(&job, &folder.0, &f.name).await?;
-        }
-        // last, so that whoever sees it finds all the others
-        let mut out = job.create(RESULT).await?;
-        out.write(serde_json::to_vec(&report).map_err(|e| Error::internal(e.to_string()))?).await?;
-        out.finish().await?;
+        let opened = job.now();
+        let json = serde_json::to_vec(&report).map_err(|e| Error::internal(e.to_string()))?;
+        std::fs::write(folder.0.join(RESULT), json).map_err(io)?;
+        // Each file asks the app twice, which can take 10 seconds. What is asked at the same time takes no longer than one.
+        let names = report.pages.iter().flat_map(|p| &p.files).map(|f| f.name.as_str()).chain([RESULT]);
+        let uploads: Vec<_> = names.map(|n| upload(&job, &folder.0, n)).collect();
+        futures::stream::iter(uploads).buffer_unordered(UPLOADS).try_collect::<()>().await?;
         let pages = report.pages.into_iter().map(|p| PageDone { name: p.name, items: p.items, error: p.error.map(|e| e.kind) }).collect();
-        Ok(Done { sandbox: report.sandbox, pages })
+        let times = Times { began: began.as_millis(), waiting: waited.millis_since(began), pages: opened.millis_since(waited), saving: job.now().millis_since(opened) };
+        Ok(Done { sandbox: report.sandbox, pages, times })
+    }
+
+    async fn logins(job: &Job, plan: &Plan) -> Result<Vec<(String, Secret)>> {
+        let mut all = Vec::new();
+        for (name, values) in plan.logins().map_err(Error::invalid)? {
+            let login: Login = serde_json::from_str(&job.secret(&name).await?).map_err(|_| Error::invalid(format!("the login `{name}` can't be read")))?;
+            for v in values {
+                let value = login.values.get(&v).ok_or_else(|| Error::invalid(format!("the login `{name}` has no `{v}`")))?;
+                all.push((format!("{name}.{v}"), Secret::new(value, &login.website)));
+            }
+        }
+        Ok(all)
     }
 
     async fn upload(job: &Job, folder: &Path, name: &str) -> Result<()> {
         let mut from = std::fs::File::open(folder.join(name)).map_err(io)?;
-        let mut out = job.create(name).await?;
+        let mut out = job.create(name).await?.part_size(PART);
         let mut b = vec![0; 1 << 20];
         loop {
             let n = from.read(&mut b).map_err(io)?;

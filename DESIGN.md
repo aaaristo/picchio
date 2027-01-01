@@ -95,6 +95,9 @@ GET  /runs/prices-2026-12-30   → state, and per page: data, error, links to fi
 
 The caller chooses the ID, so sending the same request twice starts one run.
 
+Another Rondine app declares `.calls("picchio")` and sends these requests with `ctx.app("picchio").put("/runs/..")`. The cloud
+checks who is calling, so there are no API keys (section 6).
+
 ### Steps
 
 | Group | Steps |
@@ -213,6 +216,16 @@ rely on it on any cloud:
 
 Rule 4 stops ordinary pages. One that has taken over Chrome could go around the proxy, but finds an account
 without permissions behind it. Whether the clouds' own network rules can close that too is to be checked.
+
+### Who may call the service
+
+- **The service is always a private app** (`Env::new().private()`). The cloud only lets in apps with permission to call it, so there
+  are no API keys. On Azure, an app registration makes callers show their managed identity instead of a function key. The service
+  itself checks nothing: a deployment without `.private()` would be open to everyone. `crates/picchio-deploy` sets it for all clouds, and a
+  test fails if one is left out.
+- **Every app that may call can do everything,** for every `owner` and with every stored login, because Rondine doesn't say which app is
+  calling. Apps that must not see each other's data need a deployment each.
+- **A developer's computer can't call it.** The test of step 3 goes through the test shop, which is a calling app.
 
 ### On Kubernetes and your own server
 
