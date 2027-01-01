@@ -25,6 +25,8 @@ pub struct Browser {
     /// How Chrome names itself to websites.
     pub user_agent: String,
     pub sandbox: bool,
+    /// Chrome only draws the page in front for sure, so there is one picture at a time.
+    pub in_front: tokio::sync::Mutex<()>,
     process: Process,
 }
 
@@ -89,7 +91,7 @@ impl Browser {
             Err(_) => return Err(Fail::crashed("Chrome did not start in time")),
         };
         cdp.ask(None, "Target.setDiscoverTargets", json!({ "discover": true })).await?;
-        Ok(Browser { cdp, user_agent: version["userAgent"].as_str().unwrap_or_default().to_owned(), sandbox, process })
+        Ok(Browser { cdp, user_agent: version["userAgent"].as_str().unwrap_or_default().to_owned(), sandbox, in_front: Default::default(), process })
     }
 
     fn spawn(program: &Path, proxy: SocketAddr, sandbox: bool, dir: &Path) -> Result<(Child, OwnedFd, OwnedFd)> {
@@ -196,7 +198,12 @@ mod tests {
         let (dir, group) = (b.process.dir.clone(), b.process.child.id() as i32);
         drop(b);
         assert!(!dir.exists());
+        // they are killed, but the system needs a moment to clear them away
+        let end = std::time::Instant::now() + Duration::from_secs(2);
         // SAFETY: signal 0 only asks whether the group exists
-        assert_eq!(unsafe { libc::kill(-group, 0) }, -1, "a process of Chrome is still running");
+        while unsafe { libc::kill(-group, 0) } == 0 {
+            assert!(std::time::Instant::now() < end, "a process of Chrome is still running");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 }

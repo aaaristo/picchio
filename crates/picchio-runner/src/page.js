@@ -5,6 +5,7 @@
   const low = s => norm(s).toLowerCase();
   const SILENT = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD']);
   const MAX_TEXT = 1e6, MAX_LINKS = 10000;
+  const blacken = e => { for (const p of ['color', 'background', '-webkit-text-fill-color']) e.style.setProperty(p, 'black', 'important'); };
   const places = new WeakMap(), secret = new Set();
   let hidden = [];
 
@@ -145,6 +146,18 @@
 
   globalThis.P = {
     has: what => find(what).length > 0,
+    look: what => { const { state, count } = one(what); return { state, count }; },
+    // the same for a frame, which is an element of the page around it: where its content begins
+    frame(e) {
+      if (!visible(e)) return null;
+      const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+      return { x: r.x + e.clientLeft + parseFloat(s.paddingLeft), y: r.y + e.clientTop + parseFloat(s.paddingTop) };
+    },
+    onTop(e, x, y) {
+      let top = document.elementFromPoint(x, y);
+      while (top?.shadowRoot && top !== e) { const t = top.shadowRoot.elementFromPoint(x, y); if (!t || t === top) break; top = t; }
+      return top === e;
+    },
     // where to click: only once the element has stopped moving and nothing lies on top of it
     point(what) {
       const o = one(what);
@@ -166,13 +179,14 @@
       e.form?.removeAttribute('target');
       return { state: 'ok', x, y };
     },
-    fill(what, text, isSecret, host) {
+    fill(what, text, isSecret, host = null) {
       if (host !== null && location.hostname !== host) return { state: 'none' };
       const o = one(what);
       if (o.state !== 'ok') return o;
       const e = o.e;
       if (e.readOnly) return { state: 'disabled' };
-      if (isSecret) secret.add(e); else secret.delete(e);
+      // for good, and before it is typed: a picture can show what was drawn a moment ago
+      if (isSecret) { secret.add(e); blacken(e); }
       e.focus();
       if (e.isContentEditable) {
         getSelection().selectAllChildren(e);
@@ -213,8 +227,10 @@
     hide() {
       const all = [...walk(document)].filter(e => e.type === 'password' || secret.has(e));
       hidden = all.map(e => [e, e.getAttribute('style')]);
-      for (const e of all) for (const p of ['color', 'background', '-webkit-text-fill-color']) e.style.setProperty(p, 'black', 'important');
+      all.forEach(blacken);
     },
+    // true once the changes are drawn; a frame that can't be seen never draws
+    drawn: () => new Promise(done => { setTimeout(() => done(false), 1000); requestAnimationFrame(() => requestAnimationFrame(() => done(true))); }),
     show() {
       for (const [e, s] of hidden) s === null ? e.removeAttribute('style') : e.setAttribute('style', s);
       hidden = [];

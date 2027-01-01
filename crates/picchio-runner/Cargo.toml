@@ -16,3 +16,6 @@ command-fds.workspace = true
 robotstxt.workspace = true
 libc.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "time", "io-util", "sync", "process", "fs"] }
+
+[dev-dependencies]
+png = "0.18"

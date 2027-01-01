@@ -214,6 +214,25 @@ rely on it on any cloud:
 Rule 4 stops ordinary pages. One that has taken over Chrome could go around the proxy, but finds an account
 without permissions behind it. Whether the clouds' own network rules can close that too is to be checked.
 
+### On Kubernetes and your own server
+
+Rondine plans both (`docs/design/server-and-kubernetes.md` in its repository); neither is built. There is no browser service to
+rent there, so **Picchio's own container is the base everywhere.** A cloud's own browser, such as Browser Run or AWS's AgentCore
+Browser, can be an option later, where it is faster or cheaper. It would get the same `Plan` and return the same `Report`.
+
+On the clouds, a page that has taken over Chrome sits alone in a container without rights. In a cluster, the other
+apps, the database and the service account are next to it. So Rondine's `k8s` target has to do this for jobs, before Picchio can run there:
+
+- **A network rule** (`NetworkPolicy`) that lets jobs reach public addresses and the file storage, but not the cluster, its DNS excepted,
+  private networks or the metadata address. Not every cluster enforces these rules, so `up` has to test it.
+- **No service account token** in the container: `automountServiceAccountToken: false`.
+- **A stronger wall** where the cluster offers one, such as gVisor through a `RuntimeClass`.
+- **Chrome as another user** needs a container that starts as root with the right to change the user. Strict clusters forbid that
+  (the `restricted` Pod Security Standard). Then runner and Chrome need two containers, or the runner must not hold secrets in
+  its environment.
+
+The image can stay on the nodes, so a start is probably faster than on the clouds. Not measured.
+
 ### Credentials
 
 | Whose login | Where it is stored |
@@ -228,10 +247,11 @@ never belong into the input of a run or a message, which are stored as they are.
 One entry per customer in the secret store itself isn't portable: Cloudflare's Workers secrets belong to a deployment, and
 AWS charges about $0.40 a month per secret (from memory, to check).
 
-- A credential is bound to a website: `login("shop").only_on("shop.example.com")`. The runner refuses to type it
+- A credential is bound to a website: a login `shop` is stored with its website, and steps type `secret("shop.password")`. The runner refuses to type it
   anywhere else, so a redirect or a trick on a page can't collect it.
 - **The model never sees it.** An agent says "sign in to the shop", and the runner fills in the form. Results,
-  errors and screenshots don't contain it either: password fields are blacked out.
+  errors and screenshots don't contain it either: password fields are blacked out. A field turns
+  black before a secret is typed into it, because Chrome may deliver a picture that it drew a moment ago.
 - Each run signs in again and signs out at the end where there is a step for it. The cookies disappear with the container.
 - **Codes from an authenticator app** can be calculated from a stored key. Codes by SMS or email, and passkeys,
   need a person: a session can wait for the code, a run can't.
@@ -350,15 +370,26 @@ All 20 runs completed. The raw data is in `experiments/step0/results-2026-12-31.
 Run and with a normal Chrome, the bill, large pages, and many runs at once. On Google Cloud the program saw only one processor in four of
 five runs, although the job has two; why is open.
 
-### State of step 1 (2027-01-01)
+### State of steps 1 and 2 (2027-01-01)
 
-The runner works on macOS and, in the image of step 0, on Linux as root with a separate user for Chrome. `crates/picchio` has the
-plan and the report, `crates/picchio-runner` the rest. `cargo test -p picchio-runner` runs the tests with the installed Chrome,
-`crates/picchio-runner/test-linux.sh` runs them in the image.
+| Crate | What it is |
+|---|---|
+| `picchio` | The plan and the report |
+| `picchio-runner` | Runs a plan in Chrome. On macOS, and in the image of step 0 on Linux as root with a separate user for Chrome |
+| `picchio-job` | The runner as a job of any Rondine app: `wf.job("look", Work::new(owner, plan).plan()?)` |
+| `picchio-service` | The API for several apps, stored logins, and the clean-up after 7 days |
+| `picchio-deploy` | Where the service runs; only this computer so far |
 
-**Not built yet:** the step `upload`, content inside of frames (`iframe`), the hint that a page didn't need a browser, codes from an
-authenticator app, and fonts for Chinese, Japanese and emoji. A click isn't checked against `robots.txt`; the addresses of a
-plan, where they lead, and the next pages of a list are.
+The goal of step 2 is a test: a schedule starts a workflow that signs in and collects 1,000 products in five runs, on the
+local runtime. **It hasn't run in a cloud yet.** `cargo test --workspace` uses the installed Chrome,
+`crates/picchio-runner/test-linux.sh` the image.
+
+**Frames:** steps look at the page first, and at its visible frames if the page has nothing that fits. `text`, `links` and `read` only return
+the page itself.
+
+**Not built yet:** the step `upload`, the hint that a page didn't need a browser, codes from an authenticator app, signing out,
+fonts for Chinese, Japanese and emoji, and `picchio::testing`. A click isn't checked against `robots.txt`; the
+addresses of a plan, where they lead, and the next pages of a list are.
 
 **Step 0 decides** whether Picchio is worth building. If starting takes more than a minute on most clouds, or
 Chrome needs more than 4 GB, a Rondine crate that uses Cloudflare Browser Run from every cloud is the better choice.

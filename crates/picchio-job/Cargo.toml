@@ -1,0 +1,18 @@
+[package]
+name = "picchio-job"
+description = "Picchio as a job of a Rondine app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+picchio.workspace = true
+rondine.workspace = true
+rondine-jobs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# The app around the job is WebAssembly on Cloudflare. Only the container has a browser.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+picchio-runner.workspace = true

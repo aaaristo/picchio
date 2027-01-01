@@ -41,8 +41,12 @@ pub struct Event {
 }
 
 type Answer = std::result::Result<Value, String>;
-/// The session of a page, or `None` for every page.
-type Listener = (Option<String>, mpsc::UnboundedSender<Arc<Event>>);
+struct Listener {
+    session: String,
+    /// Also events of the browser, which belong to no session.
+    browser: bool,
+    to: mpsc::UnboundedSender<Arc<Event>>,
+}
 
 #[derive(Default)]
 struct Inner {
@@ -101,10 +105,10 @@ impl Cdp {
         self.inner.closed.load(Ordering::SeqCst)
     }
 
-    /// Events of this session, and those of the whole browser.
-    pub fn listen(&self, session: &str) -> mpsc::UnboundedReceiver<Arc<Event>> {
+    /// Events of this session, and those of the whole browser if `browser` is set.
+    pub fn listen(&self, session: &str, browser: bool) -> mpsc::UnboundedReceiver<Arc<Event>> {
         let (tx, rx) = mpsc::unbounded_channel();
-        lock(&self.inner.listeners).push((Some(session.to_owned()), tx));
+        lock(&self.inner.listeners).push(Listener { session: session.to_owned(), browser, to: tx });
         rx
     }
 
@@ -151,6 +155,24 @@ impl Drop for Forget<'_> {
     }
 }
 
+/// Pages can have half a character, such as `\ud83d` of an emoji, which isn't valid text. Replaces all characters that are written
+/// in halves, also complete ones, so this is only for messages that can't be read otherwise.
+fn without_halves(message: &[u8]) -> Vec<u8> {
+    let mut out = message.to_vec();
+    let mut i = 0;
+    while i + 5 < out.len() {
+        if out[i] != b'\\' {
+            i += 1;
+        } else if out[i + 1] == b'u' && out[i + 2].eq_ignore_ascii_case(&b'd') && matches!(out[i + 3].to_ascii_lowercase(), b'8'..=b'9' | b'a'..=b'f') {
+            out[i + 2..i + 6].copy_from_slice(b"fffd");
+            i += 6;
+        } else {
+            i += 2;
+        }
+    }
+    out
+}
+
 impl Inner {
     fn close(&self) {
         self.closed.store(true, Ordering::SeqCst);
@@ -159,7 +181,8 @@ impl Inner {
     }
 
     fn receive(&self, message: &[u8]) {
-        let Ok(mut m) = serde_json::from_slice::<Value>(message) else { return };
+        let parsed = serde_json::from_slice::<Value>(message).or_else(|_| serde_json::from_slice(&without_halves(message)));
+        let Ok(mut m) = parsed else { return };
         if let Some(id) = m["id"].as_u64() {
             if let Some(w) = lock(&self.waiting).remove(&id) {
                 let _ = w.send(match m["error"]["message"].as_str() {
@@ -170,10 +193,22 @@ impl Inner {
         } else if let Some(method) = m["method"].as_str() {
             let session = m["sessionId"].as_str().map(str::to_owned);
             let e = Arc::new(Event { method: method.to_owned(), params: m["params"].take() });
-            lock(&self.listeners).retain(|(s, tx)| match session.is_none() || *s == session {
-                true => tx.send(e.clone()).is_ok(),
-                false => !tx.is_closed(),
+            lock(&self.listeners).retain(|l| match session.as_ref().map_or(l.browser, |s| *s == l.session) {
+                true => l.to.send(e.clone()).is_ok(),
+                false => !l.to.is_closed(),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn half_characters() {
+        let m = br#"{"a":"x\ud83dy","b":"\\ud83d \n"}"#;
+        assert!(serde_json::from_slice::<Value>(m).is_err());
+        assert_eq!(serde_json::from_slice::<Value>(&without_halves(m)).unwrap(), json!({ "a": "x\u{fffd}y", "b": "\\ud83d \n" }));
     }
 }

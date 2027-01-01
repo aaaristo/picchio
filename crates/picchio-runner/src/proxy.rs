@@ -7,7 +7,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -35,16 +35,30 @@ pub struct Rules {
     fixed: HashMap<String, SocketAddr>,
 }
 
+static TEST_WEBSITES: OnceLock<HashMap<String, SocketAddr>> = OnceLock::new();
+
+/// Only for tests: names with an address that isn't checked, for all runs of this process. The first call counts.
+#[doc(hidden)]
+pub fn set_test_websites(all: HashMap<String, SocketAddr>) {
+    let _ = TEST_WEBSITES.set(all);
+}
+
 impl Default for Rules {
     fn default() -> Self {
         let lookup = |host: String, port| -> Pin<Box<dyn Future<Output = io::Result<Vec<SocketAddr>>> + Send>> {
             Box::pin(async move { Ok(tokio::net::lookup_host((host, port)).await?.collect()) })
         };
-        Rules { websites: Vec::new(), max_bytes: 2 << 30, lookup: Arc::new(lookup), fixed: HashMap::new() }
+        let fixed = TEST_WEBSITES.get().cloned().unwrap_or_default();
+        Rules { websites: Vec::new(), max_bytes: 2 << 30, lookup: Arc::new(lookup), fixed }
     }
 }
 
 impl Rules {
+    /// Only these websites and everything below them, or every public one if there are none.
+    pub fn only(websites: Vec<String>) -> Self {
+        Rules { websites, ..Self::default() }
+    }
+
     /// Only for tests: this name leads to this address, whatever it is.
     #[doc(hidden)]
     pub fn with_test_website(mut self, host: &str, at: SocketAddr) -> Self {

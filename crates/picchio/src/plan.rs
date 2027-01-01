@@ -1,7 +1,7 @@
 //! What a run does: pages, and the steps on each.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use url::Url;
 
 pub const MAX_PAGES: usize = 100;
@@ -98,6 +98,7 @@ impl From<String> for Input {
         Input::Text(s)
     }
 }
+/// `login.value`, for example `shop.password`: a value of a stored login.
 pub fn secret(name: impl Into<String>) -> Input {
     Input::Secret(name.into())
 }
@@ -264,6 +265,21 @@ impl Plan {
         self.ignore_robots.push(host.into());
         self
     }
+    /// The logins whose values the steps type, with the names of these values.
+    pub fn logins(&self) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+        let mut all: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for s in self.pages.iter().flat_map(|p| &p.steps) {
+            if let Step::Fill { value: Input::Secret(name), .. } = s {
+                match name.split_once('.') {
+                    Some((login, value)) if valid_name(login) && valid_name(value) => drop(all.entry(login.into()).or_default().insert(value.into())),
+                    _ => return Err(format!("the secret {name:?} must be `login.value`, such as `shop.password`")),
+                }
+            }
+        }
+        Ok(all)
+    }
+
+    /// Whether a run must not happen twice.
     pub fn acts(&self) -> bool {
         self.pages.iter().flat_map(|p| &p.steps).any(Step::acts)
     }
@@ -287,7 +303,8 @@ impl Plan {
     }
 }
 
-fn valid_name(n: &str) -> bool {
+/// 1 to 50 characters of `a-z 0-9 - _`.
+pub fn valid_name(n: &str) -> bool {
     (1..=50).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
@@ -383,6 +400,13 @@ mod tests {
         assert!(Plan::new([page("a", "https://a.example"), page("a", "https://b.example")]).check().is_err());
         assert!(Plan::default().check().is_err());
         assert_eq!(Plan::new([page("a", "https://a.example").text().links()]).check(), Ok(()));
+    }
+
+    #[test]
+    fn logins() {
+        let p = |n: &str| Plan::new([page("a", "https://a.example").fill(label("x"), secret(n)).fill(label("y"), secret("shop.user"))]).logins();
+        assert_eq!(p("shop.password").unwrap(), BTreeMap::from([("shop".into(), BTreeSet::from(["password".into(), "user".into()]))]));
+        assert!(p("password").is_err() && p("a/b.c").is_err());
     }
 
     #[test]

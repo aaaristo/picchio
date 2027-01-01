@@ -53,7 +53,7 @@ fn get<'a>(r: &'a Report, name: &str) -> &'a PageReport {
 }
 fn fine<'a>(r: &'a Report, name: &str) -> &'a PageReport {
     let p = get(r, name);
-    assert_eq!(p.error, None, "{name}");
+    assert!(p.error.is_none(), "{name}: {:?}", p.error);
     p
 }
 fn failure(r: &Report, name: &str) -> (Option<usize>, FailureKind) {
@@ -141,9 +141,57 @@ async fn collects() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn works_in_frames() {
+    let plan = Plan::new([
+        at("banner", "/with-banner").click(button("Accept all")).click(button("Buy")),
+        at("covered", "/with-banner").click(button("Buy")),
+        at("card", "/pay").wait_for(text("card details")).fill(label("Card number"), "42").press("Enter").extract("first", css("li b")).each(css("li"), [field("n", css("b"))]),
+        at("click", "/pay").click(button("Pay")),
+        at("two", "/two-frames").click(button("Pay")),
+    ]);
+    let (r, _, _) = run("frames", plan).await;
+    assert_eq!(fine(&r, "banner").title, "bought");
+    assert_eq!(failure(&r, "covered"), (Some(0), FailureKind::TimedOut));
+    let p = fine(&r, "card");
+    assert_eq!((p.title.as_str(), &p.data["first"], p.items), ("paid 42", &json!("1"), Some(2)));
+    assert_eq!(fine(&r, "click").title, "clicked");
+    assert_eq!(failure(&r, "two"), (Some(0), FailureKind::Ambiguous));
+}
+
+/// Whether the field, which fills 400 x 200 pixels, is black everywhere.
+fn is_black(png: &[u8]) -> bool {
+    let mut r = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
+    let mut b = vec![0; r.output_buffer_size().unwrap()];
+    let i = r.next_frame(&mut b).unwrap();
+    let n = i.color_type.samples();
+    (5..195).all(|y| (5..395).all(|x| b[y * i.line_size + x * n..][..3] == [0, 0, 0]))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pictures_hide_secrets() {
+    let plan = Plan::new([
+        at("open", "/key").fill(label("Key"), "visible").screenshot(),
+        at("secret", "/key").fill(label("Key"), secret("SHOP")).screenshot().full_screenshot().extract("still", css("input")),
+        page("frame", "http://other.test/key-frame").fill(label("Key"), secret("SHOP")).screenshot(),
+        page("error", "http://a.test/key-frame").fill(label("Key"), secret("SHOP")).click(button("Nothing")),
+        at("wrong", "/wrong-key-frame").fill(label("Key"), secret("SHOP")),
+    ]);
+    let (r, folder, _) = run("pictures", plan).await;
+    let black = |p: &PageReport, i: usize| is_black(&folder.read(&p.files[i].name));
+    assert!(!black(fine(&r, "open"), 0), "or the test sees nothing");
+    let s = fine(&r, "secret");
+    assert!(black(s, 0) && black(s, 1));
+    assert_eq!(s.data["still"], "•••");
+    assert!(black(fine(&r, "frame"), 0));
+    assert!(black(get(&r, "error"), 0));
+    assert_eq!(failure(&r, "wrong"), (Some(0), FailureKind::NotAllowed));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn respects_websites() {
     let plan = Plan::new([
         at("ok", "/agent").text(),
+        at("half", "/half").text(),
         at("forbidden", "/forbidden").text(),
         at("named", "/not-for-picchio").text(),
         at("redirect", "/to-forbidden").text(),
@@ -157,6 +205,7 @@ async fn respects_websites() {
     let (r, folder, site) = run("respects", plan).await;
     let agent = fine(&r, "ok").data["text"].as_str().unwrap();
     assert!(agent.contains("Chrome") && agent.contains("Picchio/"), "{agent}");
+    assert_eq!(fine(&r, "half").data["text"], "a\u{fffd}b");
     for n in ["forbidden", "named", "redirect"] {
         assert_eq!(failure(&r, n), (None, FailureKind::NotAllowed), "{n}");
         assert!(get(&r, n).data.is_empty());
@@ -184,6 +233,7 @@ async fn hostile_pages_get_nowhere() {
         page("popups", "http://b.test/popups").click(button("Go")).text(),
         page("dialogs", "http://none.test/dialogs").text(),
         page("tricks", "http://none.test/tricks").text().extract("p", css("p")),
+        page("frames", "http://none.test/many-frames").click(text("Text")).text().timeout(40),
         page("hang", "http://other.test/hang").wait_for(text("nothing")).timeout(6),
         page("never", "http://other.test/never").text().timeout(40),
         at("huge", "/huge-download").download(link("Get")),
@@ -201,6 +251,7 @@ async fn hostile_pages_get_nowhere() {
     assert_eq!(fine(&r, "popups").title, "opened");
     assert_eq!(fine(&r, "dialogs").data["text"], "Text");
     assert_eq!(fine(&r, "tricks").data, *json!({ "text": "Real", "p": "Real" }).as_object().unwrap());
+    assert_eq!(fine(&r, "frames").data["text"], "Text");
     assert_eq!(failure(&r, "hang").1, FailureKind::TimedOut);
     assert_eq!(fine(&r, "never").data["text"], "The start");
     assert_eq!(failure(&r, "huge"), (Some(0), FailureKind::TooLarge));

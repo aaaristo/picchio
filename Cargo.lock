@@ -3,6 +3,18 @@
 version = 4
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
+name = "adler32furious"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50728490b66730cd4c31f60e94bcc7e28cbbecd088a0896fa4356eae549dbcaf"
+
+[[package]]
 name = "aead"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -178,6 +190,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crc32fast"
+version = "1.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "crypto-common"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -264,6 +285,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
 
 [[package]]
+name = "fdeflate"
+version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
+dependencies = [
+ "simd-adler32",
+]
+
+[[package]]
 name = "fiat-crypto"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -274,6 +304,18 @@ name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
+
+[[package]]
+name = "flate2"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "975a0ab832310b6b56696e262b2e54af2f39ef6bdf51a5b82a2f559d5e3986c7"
+dependencies = [
+ "crc32fast",
+ "miniz_oxide 0.9.1",
+ "sirocco",
+ "zlib-rs",
+]
 
 [[package]]
 name = "fnv"
@@ -752,6 +794,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "miniz_oxide"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
+name = "miniz_oxide"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
 name = "mio"
 version = "1.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -802,6 +864,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "picchio-deploy"
+version = "0.0.0"
+dependencies = [
+ "picchio-service",
+ "rondine-deploy",
+]
+
+[[package]]
+name = "picchio-job"
+version = "0.0.0"
+dependencies = [
+ "picchio",
+ "picchio-runner",
+ "rondine",
+ "rondine-jobs",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "picchio-runner"
 version = "0.0.0"
 dependencies = [
@@ -809,11 +891,29 @@ dependencies = [
  "command-fds",
  "libc",
  "picchio",
+ "png",
  "robotstxt",
  "serde",
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "picchio-service"
+version = "0.0.0"
+dependencies = [
+ "picchio",
+ "picchio-job",
+ "picchio-runner",
+ "rondine",
+ "rondine-jobs",
+ "rondine-local",
+ "rondine-workflows",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
 ]
 
 [[package]]
@@ -848,6 +948,19 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "png"
+version = "0.18.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
+dependencies = [
+ "bitflags",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
+]
 
 [[package]]
 name = "poly1305"
@@ -1036,9 +1149,9 @@ checksum = "bbc52377db80e3fec3a2c748ca603b8b6cacdd34ff89ff4b742a635361d4b4a7"
 
 [[package]]
 name = "rondine"
-version = "0.0.14"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "169fa5c7775f5e137893be2e610acc7d40a751819d256034637d65798f7e3b07"
+checksum = "0d6cd41fd12bd3453473174f39488d76122c3daa1023f3fa31c635f44239f82a"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1054,9 +1167,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-deploy"
-version = "0.0.14"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ebb2edfd4ad5e8be63c50ee5df8cafaf8710694f1870847854bc9297e1a887e8"
+checksum = "78486e50954c02afb2b9a3f890ebd87198bb5ef66b0264a04cb54ea456773407"
 dependencies = [
  "rondine",
  "serde",
@@ -1065,9 +1178,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-fetch"
-version = "0.0.14"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "487fc4e5f04f5b4d342d2e35c0958f6c79475040075a9ad4459674c918607001"
+checksum = "34c01f34441eea26380b46dde6f44bc782342c6bd720fd35357c520a235816a9"
 dependencies = [
  "futures",
  "getrandom 0.2.17",
@@ -1079,9 +1192,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-jobs"
-version = "0.0.14"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd5e1ea0efd30a770b4329f263d1ddb096ba7bc01b251d3801af426469b944f3"
+checksum = "fc0614dade46a227894f8931ca5487451c9ecb6f695c73531ae8deb595c6f7ff"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1098,9 +1211,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-local"
-version = "0.0.14"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82d260fb84c5fc099c653435f0ea694543ea6bb063be4d73bf110cb40dd9f16f"
+checksum = "437e562e9d5a46a93077753209064c74b6b621fe3171a67cd2b795cdab073d07"
 dependencies = [
  "async-trait",
  "bytes",
@@ -1123,9 +1236,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-macros"
-version = "0.0.14"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf3ff70c47412a9364bbaa6707973232cef7687a4c74da10e33657aa1fde838a"
+checksum = "6f1b54b2ac8c9602db52885c8b7a2e4f14f3b570892f9f8ef797001e461f245f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1134,9 +1247,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-workflows"
-version = "0.0.14"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "964a338981e6f0d0cd0997a90f78a1376a02185d717dd09bc09b7e2e73911c48"
+checksum = "d2a6edca4fcd6dff72b98f9f29e301daf2dbe6dbe4b5722e33e10af929183769"
 dependencies = [
  "futures",
  "rondine",
@@ -1307,6 +1420,22 @@ checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
 dependencies = [
  "errno",
  "libc",
+]
+
+[[package]]
+name = "simd-adler32"
+version = "0.3.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
+name = "sirocco"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe0bb60b4d32f2b470fe03345e9595395ea33f6ae1e41d2b2d83a8d7efe03fab"
+dependencies = [
+ "adler32furious",
+ "crc32fast",
 ]
 
 [[package]]
@@ -1918,6 +2047,12 @@ dependencies = [
  "quote",
  "syn 3.0.12",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
 
 [[package]]
 name = "zmij"

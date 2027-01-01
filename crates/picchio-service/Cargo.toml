@@ -1,0 +1,22 @@
+[package]
+name = "picchio-service"
+description = "Picchio as a private service for several apps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+picchio.workspace = true
+picchio-job.workspace = true
+rondine.workspace = true
+rondine-jobs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+picchio-runner.workspace = true
+rondine-local.workspace = true
+rondine-workflows.workspace = true
+tokio = { workspace = true, features = ["io-util"] }

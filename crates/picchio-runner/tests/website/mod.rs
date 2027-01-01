@@ -85,6 +85,17 @@ async fn answer(host: &str, method: &str, path: &str, body: &str, cookie: &str, 
         "/login" => ok("<title>Sign in</title><form method=post target=_blank><label for=e>Email *</label><input id=e name=email><label>Password <input type=password name=password></label><button>Sign in</button></form>"),
         "/account" if cookie.contains("user=me") => ok("<title>Account</title><h1>Hello me</h1><a href=/invoice.pdf>Latest invoice</a>"),
         "/account" => ok("<title>Account</title><h1>Please sign in</h1>"),
+        // 5 categories with 10 pages of 20 products
+        p if p.starts_with("/category/") => {
+            let (category, page) = p["/category/".len()..].split_once("?page=").unwrap_or((&p["/category/".len()..], "1"));
+            let page: usize = page.parse().unwrap();
+            if !cookie.contains("user=me") {
+                return to("/login");
+            }
+            let items: String = (1..=20).map(|i| format!("<li class=product><h2>{category}-{}</h2><b>{i}.00</b></li>", (page - 1) * 20 + i)).collect();
+            let next = if page < 10 { format!("<a href='/category/{category}?page={}'>Next page</a>", page + 1) } else { String::new() };
+            ok(&format!("<title>{category}</title><ul>{items}</ul>{next}"))
+        }
         "/echo" => ok("<title>Echo</title><label>Password <input type=password oninput=\"o.textContent=document.title=value\"></label><p id=o></p>"),
         "/invoice.pdf" => (200, "Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"invoice 7.pdf\"\r\n".into(), b"%PDF-1.4 invoice".to_vec()),
         "/late" => ok("<title>Late</title><p id=p>Loading</p><button id=b disabled>Buy</button><script>setTimeout(()=>{p.textContent='Price: 12 EUR';b.disabled=false},900);b.onclick=()=>p.textContent='Bought'</script>"),
@@ -103,7 +114,18 @@ async fn answer(host: &str, method: &str, path: &str, body: &str, cookie: &str, 
         "/forbidden" | "/not-for-picchio" => ok("<p>You should not see this</p>"),
         "/to-forbidden" => to("/forbidden"),
         "/agent" => ok("<p id=p></p><script>p.textContent=navigator.userAgent</script>"),
+        "/half" => ok("<title>Half</title><p id=p></p><script>p.textContent='a\\ud83db'</script>"),
         "/missing" => (404, String::new(), b"<h1>Not here</h1>".to_vec()),
+        // frames; the cookie banner lies over the page until it is answered
+        "/with-banner" => ok("<title>-</title><iframe id=f src=http://other.test/banner style='position:fixed;left:40px;bottom:0;width:600px;height:200px;border:7px solid;padding:5px;z-index:2'></iframe><iframe src=http://a.test/banner style=display:none></iframe><div id=c style='position:fixed;inset:0;z-index:1'></div><button onclick=\"document.title='bought'\">Buy</button><script>onmessage=e=>{if(e.data=='accepted'){f.remove();c.remove()}}</script>"),
+        "/banner" => ok("<div style=height:900px>We like cookies</div><button onclick=\"parent.postMessage('accepted','*')\">Accept all</button>"),
+        "/pay" => ok("<title>-</title><div style=height:1500px></div><iframe src=/pay-inner style='width:500px;height:300px'></iframe><script>onmessage=e=>document.title=e.data</script>"),
+        "/pay-inner" => ok("<p>Card details</p><iframe src=http://other.test/card style='width:400px;height:200px'></iframe>"),
+        "/card" => ok("<input placeholder='Card number' onkeydown=\"if(event.key=='Enter')top.postMessage('paid '+value,'*')\"><button onclick=\"top.postMessage('clicked','*')\">Pay</button><ul><li><b>1</b><li><b>2</b></ul>"),
+        "/two-frames" => ok("<iframe src=/card></iframe><iframe src=http://other.test/card></iframe>"),
+        "/key" => ok("<body style=margin:0><input aria-label=Key style='display:block;width:400px;height:200px;font-size:90px;border:0;outline:0;padding:0'>"),
+        "/key-frame" => ok("<body style=margin:0><iframe src=http://shop.test/key style='display:block;width:400px;height:200px;border:0'></iframe>"),
+        "/wrong-key-frame" => ok("<iframe src=http://other.test/key></iframe>"),
 
         // hostile
         "/to-metadata" => to("http://169.254.169.254/latest/meta-data/"),
@@ -124,6 +146,7 @@ async fn answer(host: &str, method: &str, path: &str, body: &str, cookie: &str, 
                 ]).then(()=>{{r.textContent='got:'+got.join();document.title='done'}});</script>"))
         }
         "/pixel.svg" => (200, "Content-Type: image/svg+xml\r\n".into(), b"<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>".to_vec()),
+        "/many-frames" => ok("<title>-</title><p>Text</p><script>for(let i=0;i<150;i++)document.body.append(Object.assign(document.createElement('iframe'),{src:'http://'+(i%2?'a':'b')+'.test/'}));setInterval(()=>frames[0].location='http://a.test/?'+Math.random(),50)</script>"),
         "/hang" => ok("<title>Hang</title><p>Here</p><script>setTimeout(()=>{for(;;);},300)</script>"),
         "/never" => {
             let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<title>Never</title><p>The start</p>").await;

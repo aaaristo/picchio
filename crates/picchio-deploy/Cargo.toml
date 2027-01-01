@@ -1,0 +1,11 @@
+[package]
+name = "picchio-deploy"
+description = "Where the service runs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+picchio-service.workspace = true
+rondine-deploy.workspace = true

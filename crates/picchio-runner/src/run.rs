@@ -284,15 +284,19 @@ impl Work<'_> {
     async fn fill_secret(&self, tab: &Tab, into: &picchio::Find, name: &str) -> Result<()> {
         let no = |why: String| Fail::new(FailureKind::NotAllowed, why);
         let secret = self.run.runner.secrets.get(name).ok_or_else(|| no(format!("there is no secret `{name}`")))?;
-        let url = url::Url::parse(&tab.url().await?).map_err(|_| no("the page has no address".into()))?;
-        let host = url.host_str().unwrap_or_default();
-        if !belongs_to(host, &secret.only_on) {
-            return Err(no(format!("the secret `{name}` is only for {}, but the page is on {host}", secret.only_on)));
-        }
-        if url.scheme() != "https" && !self.run.runner.rules.is_test_website(host) {
-            return Err(no(format!("the secret `{name}` is only typed into pages with https")));
-        }
-        tab.fill(into, &secret.value, Some(host)).await
+        // of the page, or of the frame that has the field
+        let check = |address: &str| {
+            let url = url::Url::parse(address).map_err(|_| no("the page has no address".into()))?;
+            let host = url.host_str().unwrap_or_default();
+            if !belongs_to(host, &secret.only_on) {
+                return Err(no(format!("the secret `{name}` is only for {}, but the field is on {host}", secret.only_on)));
+            }
+            if url.scheme() != "https" && !self.run.runner.rules.is_test_website(host) {
+                return Err(no(format!("the secret `{name}` is only typed into pages with https")));
+            }
+            Ok(host.to_owned())
+        };
+        tab.fill(into, &secret.value, Some(&check)).await
     }
 
     async fn each(&mut self, browser: &Arc<Browser>, tab: &Tab, of: &picchio::Find, fields: &[picchio::Field], next: Option<&picchio::Next>) -> Result<()> {
