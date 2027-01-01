@@ -87,9 +87,9 @@ disappeared, is an error.
 ```http
 PUT  /runs/prices-2026-12-30   { "owner": "acme", "pages": [ { "name": "pricing",
                                    "url": "https://example.com/pricing",
-                                   "steps": [ { "wait_for": { "text": "Monthly" } } ],
-                                   "extract": { "price": { "css": ".price" } },
-                                   "screenshot": true } ] }
+                                   "steps": [ { "wait_for": { "text": "Monthly" } },
+                                              { "extract": { "name": "price", "from": { "css": ".price" } } },
+                                              { "screenshot": false } ] } ] }
 GET  /runs/prices-2026-12-30   → state, and per page: data, error, links to files
 ```
 
@@ -110,8 +110,10 @@ Every step waits until its element is there and usable. There is no step for fre
 
 ```rust
 page("products", "https://shop.example.com/products")
-    .each(css(".product"), |p| p.extract("name", css("h2")).extract("price", css(".price")))
-    .next(link("Next page"), 50)          // follows it up to 50 times
+    .each_with_next(
+        css(".product"),
+        [field("name", css("h2")), field("price", css(".price")), field("sale", css(".sale")).optional()],
+        link("Next page"), 50)            // follows it up to 50 times
 ```
 
 - **Lists:** `each` gives one JSON object per element, written to `products.jsonl`, so results can be large.
@@ -347,6 +349,16 @@ Five runs on each cloud, one after the other, each a job of its own with four re
 All 20 runs completed. The raw data is in `experiments/step0/results-2026-12-31.jsonl`. **Not done:** the comparison with Browser
 Run and with a normal Chrome, the bill, large pages, and many runs at once. On Google Cloud the program saw only one processor in four of
 five runs, although the job has two; why is open.
+
+### State of step 1 (2027-01-01)
+
+The runner works on macOS and, in the image of step 0, on Linux as root with a separate user for Chrome. `crates/picchio` has the
+plan and the report, `crates/picchio-runner` the rest. `cargo test -p picchio-runner` runs the tests with the installed Chrome,
+`crates/picchio-runner/test-linux.sh` runs them in the image.
+
+**Not built yet:** the step `upload`, content inside of frames (`iframe`), the hint that a page didn't need a browser, codes from an
+authenticator app, and fonts for Chinese, Japanese and emoji. A click isn't checked against `robots.txt`; the addresses of a
+plan, where they lead, and the next pages of a list are.
 
 **Step 0 decides** whether Picchio is worth building. If starting takes more than a minute on most clouds, or
 Chrome needs more than 4 GB, a Rondine crate that uses Cloudflare Browser Run from every cloud is the better choice.

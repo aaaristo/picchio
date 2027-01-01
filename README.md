@@ -6,4 +6,4 @@ compute while idle. Built on [Rondine](https://github.com/aaaristo/rondine).
 
 *Picchio* is Italian for woodpecker, the bird that taps on trees as this one clicks on pages. Say "PEEK-kyo".
 
-**Status: design, and a first experiment** (`experiments/step0`). Start with [`DESIGN.md`](DESIGN.md).
+**Status: the runner works on a computer** (`crates/picchio-runner`); the service in the cloud comes next. Start with [`DESIGN.md`](DESIGN.md).
