@@ -3,6 +3,9 @@ name = "picchio"
 description = "A web browser as a private service in your own cloud account"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
 rust-version.workspace = true
 publish = false
 

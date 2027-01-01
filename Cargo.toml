@@ -5,6 +5,9 @@ members = ["crates/picchio", "crates/picchio-runner", "crates/picchio-job", "cra
 [workspace.package]
 version = "0.0.0"
 edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/aaaristo/picchio"
+readme = "README.md"
 rust-version = "1.94.1"
 
 [workspace.dependencies]

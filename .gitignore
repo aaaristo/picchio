@@ -1,3 +1,5 @@
 /target
 **/.rondine
 /experiments/step0/accounts.env
+/.claude
+**/.wrangler
