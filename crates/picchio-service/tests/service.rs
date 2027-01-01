@@ -36,11 +36,11 @@ fn website() -> &'static Website {
 
 fn runtime(app: App) -> LocalRuntime {
     website();
-    LocalRuntime::builder(app).in_memory().secret("TOKEN", "t").on_log(|l| assert!(!format!("{l:?}").contains(PASSWORD))).build().unwrap()
+    LocalRuntime::builder(app).in_memory().on_log(|l| assert!(!format!("{l:?}").contains(PASSWORD))).build().unwrap()
 }
 
 async fn send(rt: &LocalRuntime, r: RawRequest) -> RawResponse {
-    rt.call(r.header("authorization", "Bearer t")).await
+    rt.call(r).await
 }
 async fn view(rt: &LocalRuntime, id: &str) -> View {
     let r = send(rt, RawRequest::get(&format!("/runs/{id}"))).await;
@@ -67,9 +67,6 @@ fn account() -> Value {
 async fn a_run_from_start_to_clean_up() {
     let rt = runtime(picchio_service::app());
     let put = |body: &Value| RawRequest::put("/runs/r-1").json(body);
-    assert_eq!(rt.call(put(&run("acme", account()))).await.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(rt.call(RawRequest::get("/runs/r-1").header("authorization", "Bearer x")).await.status, StatusCode::UNAUTHORIZED);
-
     assert_eq!(send(&rt, RawRequest::put("/owners/acme/logins/shop").json(&login("one.test"))).await.status, StatusCode::NO_CONTENT);
     let other = send(&rt, put(&run("other", account()))).await;
     assert_eq!(other.status, StatusCode::BAD_REQUEST, "the login belongs to acme: {}", other.body_text());
@@ -118,7 +115,7 @@ async fn refuses_what_cannot_work() {
 #[tokio::test(flavor = "multi_thread")]
 async fn old_files_are_deleted() {
     website();
-    let rt = LocalRuntime::builder(picchio_service::app()).in_memory().secret("TOKEN", "t").var("WEBSITES", "a.test, b.test").manual_clock(Timestamp::from_millis(1_800_000_000_000)).build().unwrap();
+    let rt = LocalRuntime::builder(picchio_service::app()).in_memory().var("WEBSITES", "a.test, b.test").manual_clock(Timestamp::from_millis(1_800_000_000_000)).build().unwrap();
     let pages = json!([{ "name": "ok", "url": "http://a.test/", "steps": ["text"] }, { "name": "no", "url": "http://shop.test/", "steps": ["text"] }]);
     assert_eq!(send(&rt, RawRequest::put("/runs/old").json(&run("acme", pages))).await.status, StatusCode::ACCEPTED);
     rt.drain_jobs().await.unwrap();
@@ -137,7 +134,7 @@ async fn old_files_are_deleted() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_interrupted_run_acts_only_once() {
     website();
-    let rt = LocalRuntime::builder(picchio_service::app()).in_memory().secret("TOKEN", "t").manual_clock(Timestamp::from_millis(1_800_000_000_000)).build().unwrap();
+    let rt = LocalRuntime::builder(picchio_service::app()).in_memory().manual_clock(Timestamp::from_millis(1_800_000_000_000)).build().unwrap();
     // loads for a long time, so that the container disappears in the middle
     let never = |name: &str, first: Value| json!([{ "name": name, "url": "http://two.test/two", "steps": [first, { "open": "http://two.test/never" }, "text"] }]);
     for (id, first) in [("acts", json!({ "click": { "button": "Delete all" } })), ("reads", json!("links"))] {
@@ -218,7 +215,7 @@ async fn every_night(ctx: Ctx, tick: Tick) -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_scheduled_workflow_collects_a_thousand_products() {
-    let app = App::new("shop-watch").secret("TOKEN").tables(tables![StoredLogin]).schedule(every_night).workflows(workflows![collect]).jobs(jobs![browse]);
+    let app = App::new("shop-watch").tables(tables![StoredLogin]).schedule(every_night).workflows(workflows![collect]).jobs(jobs![browse]);
     let rt = runtime(app);
     let stored: Login = serde_json::from_value(login("shop.test")).unwrap();
     rt.ctx().table::<StoredLogin>().put(&StoredLogin { owner: "acme".into(), name: "shop".into(), login: stored.into() }).await.unwrap();
@@ -227,4 +224,14 @@ async fn a_scheduled_workflow_collects_a_thousand_products() {
     let all = rt.ctx().workflow(collect).list(rondine_workflows::State::Completed, 10).await.unwrap();
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].output, Some(1000), "{:?}", all[0].error);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_app_calls_it() {
+    let app = LocalRuntime::builder(App::new("shop-watch").calls("picchio")).in_memory().called_app("picchio", runtime(picchio_service::app())).build().unwrap();
+    let ctx = app.ctx();
+    let body = run("acme", json!([{ "name": "a", "url": "http://a.test/" }]));
+    assert_eq!(ctx.app("picchio").put("/runs/called").json(&body).await.unwrap().status, StatusCode::ACCEPTED);
+    let v: View = ctx.app("picchio").get("/runs/called").await.unwrap().error_for_status().unwrap().json().unwrap();
+    assert_eq!((v.owner.as_str(), v.state.is_ended()), ("acme", false));
 }

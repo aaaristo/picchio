@@ -19,3 +19,5 @@ serde_json.workspace = true
 # The app around the job is WebAssembly on Cloudflare. Only the container has a browser.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 picchio-runner.workspace = true
+tokio.workspace = true
+futures.workspace = true
