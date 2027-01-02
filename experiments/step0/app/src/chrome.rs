@@ -155,7 +155,7 @@ impl<'a> Chrome<'a> {
 
     async fn command(&self, method: Method, path: &str) -> Result<FetchResponse> {
         let url = format!("http://127.0.0.1:{PORT}{path}");
-        self.job.fetch(FetchRequest { method, url, headers: HeaderMap::new(), body: Bytes::new(), timeout: Duration::from_secs(5), follow_redirects: false, service: None }).await?.error_for_status()
+        self.job.fetch(FetchRequest { public_only: false, confidential: false, method, url, headers: HeaderMap::new(), body: Bytes::new(), timeout: Duration::from_secs(5), follow_redirects: false, service: None }).await?.error_for_status()
     }
 
     async fn tabs(&self) -> Result<Vec<serde_json::Value>> {
