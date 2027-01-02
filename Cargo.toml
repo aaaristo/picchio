@@ -15,12 +15,12 @@ picchio = { path = "crates/picchio" }
 picchio-runner = { path = "crates/picchio-runner" }
 picchio-job = { path = "crates/picchio-job" }
 picchio-service = { path = "crates/picchio-service" }
-rondine = "0.0.17"
-rondine-jobs = "0.0.17"
-rondine-deploy = "0.0.17"
-rondine-fetch = "0.0.17"
-rondine-local = "0.0.17"
-rondine-workflows = "0.0.17"
+rondine = "0.0.18"
+rondine-jobs = "0.0.18"
+rondine-deploy = "0.0.18"
+rondine-fetch = "0.0.18"
+rondine-local = "0.0.18"
+rondine-workflows = "0.0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }

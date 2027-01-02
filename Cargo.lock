@@ -1539,9 +1539,9 @@ checksum = "bbc52377db80e3fec3a2c748ca603b8b6cacdd34ff89ff4b742a635361d4b4a7"
 
 [[package]]
 name = "rondine"
-version = "0.0.17"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "630d02372ea3100b573dcf3ab5b484b7db3c67d34a700dffbdd14b0907dba013"
+checksum = "91fc2f4abc767af6481264d0da4991a074f494a6ebbe21202602378059d907f0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1560,9 +1560,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-deploy"
-version = "0.0.17"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d9bb384c00f2b6ea4b50cfbcb10c789dce9fb35b53125423805678588f9e8bc"
+checksum = "d4ee13f625d759e6e0c70112891fee60f04175a48c963b612dbb51cb0327cf69"
 dependencies = [
  "rondine",
  "serde",
@@ -1571,9 +1571,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-fetch"
-version = "0.0.17"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c47326443d47b122a27aa127afb44824b72b98a3b16f194dbfeec5ea6929357"
+checksum = "6a4a10be352788c5adf41e7d194708db42535a6da7e9539add08068e6496104c"
 dependencies = [
  "futures",
  "getrandom 0.2.17",
@@ -1588,9 +1588,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-jobs"
-version = "0.0.17"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29b66b6317a6330e2a8c1183fb152b3ed5d7fb9738908535d544f73cd6fba217"
+checksum = "789f0165d4ee1545cb2366ce3a617e3717fb7c0d922f64057bdc97258b71b365"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1607,9 +1607,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-local"
-version = "0.0.17"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c77a7224125987a80fd5cae13c435351d13bf9fd5edf520c8d3fe65c375f2dc9"
+checksum = "148ed6f8f00d4b458d3ee214a77cf536f128b946f3bf5a16f72169e55dd30a0d"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1634,9 +1634,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-macros"
-version = "0.0.17"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "658b6190a3922474b6728847639584618b658364ad6578d618992a7a408d38d3"
+checksum = "8532e90e468a4d0a9748fde5d5fb4a1661761bc57edd5927e719aeeecf086c33"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1645,9 +1645,9 @@ dependencies = [
 
 [[package]]
 name = "rondine-workflows"
-version = "0.0.17"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15c228b7b0874f2931ea5ba1025683a006cd2a0b844367871ac24114600be15e"
+checksum = "fcbca46b3bd245c40d994f4d763521ac67ba6de388777272334561a594a31fb5"
 dependencies = [
  "futures",
  "rondine",
